@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Artist Profile | YourSeed</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+  <script src="firebase-config.js"></script>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0b0f2e;
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .container {
+      background: #11184a;
+      padding: 30px;
+      border-radius: 12px;
+      width: 320px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+    }
+
+    h2 {
+      text-align: center;
+      margin-bottom: 20px;
+      color: #00ffd5;
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 12px;
+      border-radius: 8px;
+      border: none;
+      outline: none;
+    }
+
+    textarea {
+      resize: none;
+      height: 80px;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      border-radius: 8px;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 10px;
+      background: #00ffd5;
+      color: #000;
+    }
+
+    button:hover {
+      background: #00cbb3;
+    }
+    .back {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 0.85rem;
+      opacity: 0.8;
+      cursor: pointer;
+      color: red;
+      float: right;
+      border: 1px solid red;
+    }
+
+    .back:hover { text-decoration: underline; 
+      color:red;
+      background-color: rgb(26, 4, 23);
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2>Create Artist Profile</h2>
+
+  <input id="name" type="text" placeholder="Name" />
+  <input id="country" type="text" placeholder="Country" />
+  <input id="skill" type="text" placeholder="Skill" />
+  <textarea id="bio" placeholder="Bio"></textarea>
+
+  <button onclick="saveProfile()">Save Profile</button>
+  <button onclick="location.href='artist-jobs.html'">View Jobs</button>
+     <!--this is icon to go back-->
+  <div class="back" onclick="location.href='artist-login.html'">
+    ← Back 
+  </div>
+</div>
+<script>
+
+firebase.auth().onAuthStateChanged(user=>{
+  if(!user){
+    location.href="artist-login.html";
+    return;
+  }
+
+  firebase.database()
+    .ref("users/"+user.uid+"/role")
+    .once("value")
+    .then(snap=>{
+      if(snap.val() !== "artist"){
+        alert("Access denied.");
+        location.href="index.html";
+      }
+    });
+});
+  let currentUser = null;
+
+  // Auth check
+  firebase.auth().onAuthStateChanged(user => {
+    if (!user) {
+      alert("Please login first.");
+      window.location.href = "artist-login.html";
+    } else {
+      currentUser = user;
+    }
+  });
+
+  function saveProfile() {
+    if (!currentUser) {
+      alert("User not authenticated yet. Please wait.");
+      return;
+    }
+
+    const name = document.getElementById("name").value.trim();
+    const country = document.getElementById("country").value.trim();
+    const skill = document.getElementById("skill").value.trim();
+    const bio = document.getElementById("bio").value.trim();
+
+    if (!name || !country || !skill || !bio) {
+      alert("Please fill in all fields.");
+      return;
+    }
+
+    const profileData = {
+      name,
+      country,
+      skill,
+      bio,
+      updatedAt: Date.now()
+    };
+
+    firebase.database()
+      .ref("artists/" + currentUser.uid)
+      .set(profileData)
+      .then(() => {
+        // ✅ AUTO GO TO JOBS PAGE
+         window.location.href = "artist-jobs.html";
+      })
+      .catch(error => {
+        alert("❌ Error saving profile: " + error.message);
+      });
+  }
+</script>
+
+
+
+</body>
+</html>

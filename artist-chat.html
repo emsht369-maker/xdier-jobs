@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Artist Chat</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="firebase-config.js"></script>
+
+<style>
+*{ box-sizing:border-box; }
+
+body{
+  margin:0;
+  font-family:Arial, sans-serif;
+  background:#070627;
+  color:white;
+  display:flex;
+  flex-direction:column;
+  height:100vh;
+  overflow:hidden;
+}
+
+/* HEADER */
+header{
+  height:56px;
+  padding:8px 10px;
+  background:#11184a;
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+
+header button{
+  background:none;
+  border:none;
+  color:#00ffd5;
+  font-size:20px;
+  cursor:pointer;
+}
+
+header img{
+  width:40px;
+  height:40px;
+  border-radius:50%;
+  object-fit:cover;
+}
+
+#chatName{
+  font-weight:bold;
+  font-size:16px;
+}
+
+/* MESSAGES */
+#messages{
+  flex:1;
+  padding:12px;
+  overflow-y:auto;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+
+.msg{
+  max-width:85%;
+  padding:10px 14px;
+  border-radius:18px;
+  font-size:14px;
+  line-height:1.4;
+  position:relative;
+  word-wrap:break-word;
+}
+
+.me{
+  align-self:flex-end;
+  background:#7cf2ff;
+  color:#000;
+  border-bottom-right-radius:6px;
+}
+
+.other{
+  align-self:flex-start;
+  background:#2d36a3;
+  color:white;
+  border-bottom-left-radius:6px;
+}
+
+.msg img{
+  max-width:100%;
+  border-radius:12px;
+}
+
+audio{
+  width:200px;
+  height:32px;
+  margin-top:4px;
+}
+
+/* TIME */
+.time{
+  font-size:10px;
+  opacity:.6;
+  margin-top:4px;
+}
+
+/* DELETE BUTTON */
+.deleteBtn{
+  position:absolute;
+  top:-8px;
+  right:-8px;
+  width:22px;
+  height:22px;
+  border-radius:50%;
+  border:none;
+  background:red;
+  color:white;
+  font-size:12px;
+  display:none;
+  cursor:pointer;
+}
+
+.msg.me.showDelete .deleteBtn{
+  display:block;
+}
+
+/* FOOTER */
+footer{
+  padding:8px;
+  padding-bottom:calc(8px + env(safe-area-inset-bottom));
+  background:#0f1645;
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+
+#text{
+  flex:1;
+  padding:10px 14px;
+  border-radius:20px;
+  border:none;
+  outline:none;
+  font-size:14px;
+}
+
+footer button{
+  width:36px;
+  height:36px;
+  border-radius:50%;
+  border:none;
+  background:#00ffd5;
+  font-size:16px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+}
+
+button.rec{
+  background:red;
+  color:white;
+}
+
+button.disabled{
+  opacity:.4;
+  cursor:not-allowed;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <button onclick="location.href='artist-inbox.html'">←</button>
+  <img id="chatAvatar" src="chat.png">
+  <div id="chatName">Chat</div>
+</header>
+
+<div id="messages"></div>
+
+<footer>
+  <input type="file" id="imageInput" accept="image/*" hidden>
+  <button onclick="imageInput.click()">📷</button>
+  <button id="recBtn">🎤</button>
+  <input id="text" placeholder="Message…">
+  <button onclick="sendText()">➤</button>
+</footer>
+<script>
+firebase.auth().onAuthStateChanged(user=>{
+  if(!user){
+    location.href="artist-login.html";
+    return;
+  }
+
+  firebase.database()
+    .ref("users/"+user.uid+"/role")
+    .once("value")
+    .then(snap=>{
+      if(snap.val() !== "artist"){
+        alert("Access denied.");
+        location.href="index.html";
+      }
+    });
+});
+let user;
+let chatId = sessionStorage.getItem("chatId");
+let recorder, audioChunks = [], recording = false;
+
+const isIphone = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+/* iOS AUDIO BLOCK */
+if(isIphone){
+  recBtn.classList.add("disabled");
+  recBtn.onclick = ()=>alert("Voice recording not supported on iPhone Safari");
+}
+
+/* AUTH */
+firebase.auth().onAuthStateChanged(u=>{
+  if(!u){
+    location.href="artist-login.html";
+    return;
+  }
+  user = u;
+  loadChatInfo();
+  loadMessages();
+});
+
+/* HEADER INFO */
+function loadChatInfo(){
+  firebase.database().ref("chats/"+chatId).once("value",snap=>{
+    const chat = snap.val();
+    if(!chat) return;
+
+    firebase.database().ref("producers/"+chat.producerId).once("value",s=>{
+      const p = s.val() || {};
+      chatName.innerText = p.name || "Producer";
+      chatAvatar.src = p.photo || "chat.png";
+    });
+  });
+}
+
+/* LOAD MESSAGES */
+function loadMessages(){
+  const ref = firebase.database().ref("messages/"+chatId);
+
+  ref.on("child_added",snap=>{
+    const m = snap.val();
+    const key = snap.key;
+
+    const div = document.createElement("div");
+    div.id = "msg-" + key;
+    div.className = "msg " + (m.sender === user.uid ? "me" : "other");
+
+    if(m.type === "image"){
+      div.innerHTML = `<img src="${m.data}">`;
+    }
+    else if(m.type === "audio"){
+      div.innerHTML = `<audio controls src="${m.data}"></audio>`;
+    }
+    else{
+      div.innerHTML = m.text;
+    }
+
+    div.innerHTML += `<div class="time">${new Date(m.time).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</div>`;
+
+    if(m.sender === user.uid){
+      const del = document.createElement("button");
+      del.className = "deleteBtn";
+      del.innerText = "✕";
+      del.onclick = ()=>deleteMessage(key);
+      div.appendChild(del);
+
+      let press;
+      div.addEventListener("touchstart",()=>press=setTimeout(()=>div.classList.add("showDelete"),600));
+      div.addEventListener("touchend",()=>clearTimeout(press));
+      div.addEventListener("contextmenu",e=>{
+        e.preventDefault();
+        div.classList.toggle("showDelete");
+      });
+    }
+
+    messages.appendChild(div);
+    messages.scrollTop = messages.scrollHeight;
+  });
+
+  /* SYNC DELETE */
+  ref.on("child_removed",snap=>{
+    const el = document.getElementById("msg-"+snap.key);
+    if(el) el.remove();
+  });
+}
+
+/* DELETE MESSAGE */
+function deleteMessage(key){
+  if(!confirm("Delete this message?")) return;
+  firebase.database().ref("messages/"+chatId+"/"+key).remove();
+}
+
+/* SEND TEXT */
+function sendText(){
+  if(!text.value.trim()) return;
+  sendMessage({ type:"text", text:text.value });
+  text.value = "";
+}
+
+/* IMAGE */
+imageInput.onchange = ()=>{
+  const file = imageInput.files[0];
+  if(!file) return;
+  const r = new FileReader();
+  r.onload = ()=>sendMessage({ type:"image", data:r.result });
+  r.readAsDataURL(file);
+};
+
+/* VOICE (ANDROID) */
+recBtn.onclick = async ()=>{
+  if(isIphone) return;
+
+  if(!recording){
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    recorder = new MediaRecorder(stream);
+    audioChunks = [];
+
+    recorder.ondataavailable = e => audioChunks.push(e.data);
+    recorder.onstop = ()=>{
+      const blob = new Blob(audioChunks,{type:"audio/webm"});
+      const r = new FileReader();
+      r.onload = ()=>sendMessage({ type:"audio", data:r.result });
+      r.readAsDataURL(blob);
+    };
+
+    recorder.start();
+    recording = true;
+    recBtn.classList.add("rec");
+    setTimeout(stopRecord,10000);
+  }else{
+    stopRecord();
+  }
+};
+
+function stopRecord(){
+  if(recorder && recording){
+    recorder.stop();
+    recording = false;
+    recBtn.classList.remove("rec");
+  }
+}
+
+/* SEND TO FIREBASE */
+function sendMessage(payload){
+  payload.sender = user.uid;
+  payload.time = Date.now();
+  firebase.database().ref("messages/"+chatId).push(payload);
+}
+</script>
+
+</body>
+</html>

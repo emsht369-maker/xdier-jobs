@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Available Artists | YourSeed</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="firebase-config.js"></script>
+
+<!-- Icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+<style>
+:root {
+  --bg:#0b102e;
+  --card:#121b4d;
+  --accent:#00ffd5;
+  --accent-dark:#00cbb3;
+}
+
+*{box-sizing:border-box}
+
+body{
+  margin:0;
+  font-family:Segoe UI,Arial,sans-serif;
+  background:linear-gradient(180deg,#070a22,var(--bg));
+  color:#fff;
+}
+
+/* HEADER */
+header{
+  position:sticky;
+  top:0;
+  z-index:1000;
+  background:rgba(11,16,46,.9);
+  backdrop-filter:blur(12px);
+}
+
+.header-inner{
+  max-width:1200px;
+  margin:auto;
+  padding:14px 18px;
+  display:flex;
+  gap:12px;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+}
+
+.logo{
+  font-size:1.4rem;
+  font-weight:800;
+  color:var(--accent);
+}
+
+.search-bar{
+  display:flex;
+  gap:8px;
+  width:100%;
+  max-width:620px;
+}
+
+.search-bar input{
+  flex:1;
+  padding:11px;
+  border-radius:10px;
+  border:none;
+}
+
+.search-bar button{
+  padding:11px 16px;
+  border-radius:10px;
+  border:none;
+  background:var(--accent);
+  font-weight:bold;
+  cursor:pointer;
+}
+
+.search-bar button:hover{
+  background:var(--accent-dark);
+}
+
+.header-icons img{
+  width:36px;
+  cursor:pointer;
+}
+
+.back{
+  border:1px solid red;
+  color:red;
+  padding:6px 10px;
+  border-radius:6px;
+  cursor:pointer;
+}
+
+/* MAIN */
+main{
+  max-width:1200px;
+  margin:auto;
+  padding:30px 18px;
+}
+
+h2{
+  text-align:center;
+  color:var(--accent);
+  margin-bottom:26px;
+}
+
+#artists{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(270px,1fr));
+  gap:18px;
+}
+
+/* CARD */
+.card{
+  background:linear-gradient(180deg,#141e55,var(--card));
+  padding:18px;
+  border-radius:16px;
+  box-shadow:0 14px 30px rgba(0,0,0,.6);
+}
+
+.card h3{
+  color:var(--accent);
+  margin:0 0 8px;
+}
+
+.card p{
+  margin:5px 0;
+  font-size:.9rem;
+}
+
+.card button{
+  width:100%;
+  margin-top:14px;
+  padding:11px;
+  border:none;
+  border-radius:12px;
+  background:var(--accent);
+  font-weight:bold;
+  cursor:pointer;
+}
+
+.card button:hover{
+  background:var(--accent-dark);
+}
+
+.empty{
+  grid-column:1/-1;
+  text-align:center;
+  opacity:.7;
+}
+
+@media(max-width:600px){
+  .search-bar{flex-direction:column}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo"><i class="fas fa-users"></i> uRSeed</div>
+
+    <div class="search-bar">
+      <input id="searchName" placeholder="Artist name">
+      <input id="searchKeyword" placeholder="Country or skill">
+      <button onclick="applySearch()"><i class="fas fa-search"></i></button>
+    </div>
+
+    <div class="header-icons">
+      <a href="producer-inbox.html"><img src="send.png"></a>
+      <a href="producer-post-job.html"><img src="post-office.png"></a>
+    </div>
+
+    <div class="back" onclick="logoutAndBack()">Logout</div>
+  </div>
+</header>
+
+<main>
+  <h2>Available Artists</h2>
+  <div id="artists"></div>
+</main>
+<script>
+firebase.auth().onAuthStateChanged(user=>{
+  if(!user){
+    location.href="producer-login.html";
+    return;
+  }
+
+  firebase.database()
+    .ref("users/"+user.uid+"/role")
+    .once("value")
+    .then(snap=>{
+      if(snap.val() !== "producer"){
+        alert("Access denied.");
+        location.href="index.html";
+      }
+    });
+});
+let currentUser=null;
+let allArtists=[];
+const artistsDiv=document.getElementById("artists");
+
+/* AUTH CHECK */
+firebase.auth().onAuthStateChanged(user=>{
+  if(!user){
+    location.href="producer-login.html";
+    return;
+  }
+  currentUser=user;
+  loadArtists();
+});
+
+/* LOAD ARTISTS */
+function loadArtists(){
+  firebase.database().ref("artists").once("value").then(snapshot=>{
+    allArtists=[];
+    if(!snapshot.exists()){
+      renderArtists([]);
+      return;
+    }
+    snapshot.forEach(child=>{
+      allArtists.push({id:child.key,...child.val()});
+    });
+    renderArtists(allArtists);
+  });
+}
+
+/* RENDER */
+function renderArtists(list){
+  artistsDiv.innerHTML="";
+  if(!list.length){
+    artistsDiv.innerHTML='<div class="empty">No artists found</div>';
+    return;
+  }
+  list.forEach(a=>{
+    const div=document.createElement("div");
+    div.className="card";
+    div.innerHTML=`
+      <h3>${a.name||"Unnamed Artist"}</h3>
+      <p><strong>Country:</strong> ${a.country||"-"}</p>
+      <p><strong>Skill:</strong> ${a.skill||"-"}</p>
+      <p><strong>Bio:</strong> ${a.bio||"-"}</p>
+      <button onclick="startChat('${a.id}')">
+        <i class="fas fa-comments"></i> Contact Artist
+      </button>
+    `;
+    artistsDiv.appendChild(div);
+  });
+}
+
+/* SEARCH */
+function applySearch(){
+  const name=searchName.value.toLowerCase();
+  const key=searchKeyword.value.toLowerCase();
+  const filtered=allArtists.filter(a=>
+    (!name||(a.name||"").toLowerCase().includes(name)) &&
+    (!key||
+      (a.country||"").toLowerCase().includes(key)||
+      (a.skill||"").toLowerCase().includes(key))
+  );
+  renderArtists(filtered);
+}
+
+/* CHAT */
+function startChat(artistId){
+  const chatId=[currentUser.uid,artistId].sort().join("_");
+  const ref=firebase.database().ref("chats/"+chatId);
+  ref.once("value",snap=>{
+    if(!snap.exists()){
+      ref.set({
+        producerId:currentUser.uid,
+        artistId,
+        createdAt:Date.now()
+      });
+    }
+    sessionStorage.setItem("chatId",chatId);
+    location.href="producer-chat.html";
+  });
+}
+
+/* LOGOUT */
+function logoutAndBack(){
+  firebase.auth().signOut().then(()=>{
+    location.href="producer-login.html";
+  });
+}
+</script>
+
+</body>
+</html>

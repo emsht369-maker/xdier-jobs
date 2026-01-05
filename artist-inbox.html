@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+
+<title>Artist Inbox | YourSeed</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="firebase-config.js"></script>
+
+<style>
+*{
+  box-sizing:border-box;
+  font-family:Segoe UI, Arial, sans-serif;
+}
+
+body{
+  margin:0;
+  background:#06133e;
+  color:white;
+  min-height:100vh;
+}
+
+/* ===== HEADER ===== */
+header{
+  position:sticky;
+  top:0;
+  z-index:10;
+  background:#0f1645;
+  padding:14px 16px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  box-shadow:0 4px 20px rgba(0,0,0,.6);
+}
+
+header h2{
+  margin:0;
+  color:#00ffd5;
+  font-size:1.1rem;
+}
+
+.back{
+  cursor:pointer;
+  font-size:.8rem;
+  color:#ff4d4d;
+  border:1px solid #ff4d4d;
+  padding:5px 10px;
+  border-radius:8px;
+}
+.back:hover{
+  background:black;
+}
+
+/* ===== INBOX ===== */
+#inbox{
+  padding:14px;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+
+.empty{
+  text-align:center;
+  opacity:.7;
+  margin-top:40px;
+  font-size:.9rem;
+}
+
+/* ===== CHAT ROW ===== */
+.chat{
+  background:#11184a;
+  padding:12px;
+  border-radius:16px;
+  display:flex;
+  gap:12px;
+  cursor:pointer;
+  transition:.2s;
+}
+
+.chat:hover{
+  background:#1a2390;
+}
+
+/* Avatar */
+.avatar{
+  width:48px;
+  height:48px;
+  border-radius:50%;
+  background:#00ffd5;
+  color:#000;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:bold;
+  font-size:1.1rem;
+  flex-shrink:0;
+}
+
+/* Text */
+.chat-info{
+  flex:1;
+  min-width:0;
+}
+
+.name{
+  font-weight:bold;
+  color:#00ffd5;
+  font-size:.95rem;
+}
+
+.last{
+  font-size:.85rem;
+  opacity:.85;
+  margin-top:4px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+.time{
+  font-size:.7rem;
+  opacity:.6;
+  margin-top:6px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="back" onclick="location.href='artist-jobs.html'">← Back</div>
+  <h2>Inbox</h2>
+</header>
+
+<div id="inbox"></div>
+
+<script>
+let currentUser;
+
+/* AUTH */
+firebase.auth().onAuthStateChanged(user=>{
+  if(!user){
+    location.href="artist-login.html";
+    return;
+  }
+  currentUser = user;
+  loadInbox();
+});
+
+/* TIME FORMAT */
+function timeAgo(ts){
+  const diff = Date.now() - ts;
+  const mins = Math.floor(diff / 60000);
+  if(mins < 1) return "Just now";
+  if(mins < 60) return mins + "m ago";
+  const hrs = Math.floor(mins / 60);
+  if(hrs < 24) return hrs + "h ago";
+  const days = Math.floor(hrs / 24);
+  if(days === 1) return "Yesterday";
+  return new Date(ts).toLocaleDateString();
+}
+
+/* LOAD INBOX */
+function loadInbox(){
+  const inboxDiv = document.getElementById("inbox");
+
+  firebase.database()
+    .ref("chats")
+    .orderByChild("artistId")
+    .equalTo(currentUser.uid)
+    .on("value", snap=>{
+      inboxDiv.innerHTML = "";
+
+      if(!snap.exists()){
+        inboxDiv.innerHTML = `<div class="empty">No chats yet</div>`;
+        return;
+      }
+
+      snap.forEach(chatSnap=>{
+        const chat = chatSnap.val();
+        const chatId = chatSnap.key;
+
+        firebase.database()
+          .ref("producers/" + chat.producerId)
+          .once("value", pSnap=>{
+            const p = pSnap.val() || {};
+            const name = p.name || "Producer";
+            const letter = name.charAt(0).toUpperCase();
+
+            const row = document.createElement("div");
+            row.className = "chat";
+            row.onclick = ()=>openChat(chatId);
+
+            row.innerHTML = `
+              <div class="avatar">${letter}</div>
+              <div class="chat-info">
+                <div class="name">${name}</div>
+                <div class="last">${chat.lastMessage || "No messages yet"}</div>
+                <div class="time">${chat.lastTime ? timeAgo(chat.lastTime) : ""}</div>
+              </div>
+            `;
+
+            inboxDiv.appendChild(row);
+          });
+      });
+    });
+}
+
+/* OPEN CHAT */
+function openChat(chatId){
+  sessionStorage.setItem("chatId", chatId);
+  location.href = "artist-chat.html";
+}
+</script>
+
+</body>
+</html>

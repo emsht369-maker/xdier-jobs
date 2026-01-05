@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Producer Login | YourSeed</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="firebase-config.js"></script>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-family:Segoe UI,Arial;
+  background:linear-gradient(135deg,#060f3a,#0b144d);
+  color:white;
+}
+.login-box{
+  width:100%;
+  max-width:360px;
+  background:#11184a;
+  padding:30px;
+  border-radius:16px;
+  box-shadow:0 20px 50px rgba(0,0,0,.6);
+}
+h2{text-align:center;color:#fff200;margin-bottom:25px}
+.field{position:relative;margin-bottom:16px}
+.field i{
+  position:absolute;left:12px;top:50%;
+  transform:translateY(-50%);
+  color:#00ffd5;
+}
+.field input{
+  width:100%;
+  padding:12px 12px 12px 38px;
+  border-radius:10px;
+  border:none;
+}
+button{
+  width:100%;
+  padding:12px;
+  border-radius:10px;
+  border:none;
+  font-weight:bold;
+  cursor:pointer;
+  background:#00ffd5;
+}
+.secondary{
+  margin-top:10px;
+  background:transparent;
+  border:2px solid #00ffd5;
+  color:#00ffd5;
+}
+.forgot{
+  font-size:.8rem;
+  text-align:right;
+  cursor:pointer;
+  color:#00ffd5;
+}
+.back{
+  margin-top:15px;
+  font-size:.85rem;
+  cursor:pointer;
+  color:red;
+  border:1px solid red;
+  padding:4px;
+  border-radius:4px;
+  float:right;
+}
+</style>
+</head>
+
+<body>
+
+<div class="login-box">
+  <h2><i class="fas fa-user-tie"></i> Producer Login</h2>
+
+  <div class="field">
+    <i class="fas fa-envelope"></i>
+    <input id="email" type="email" placeholder="Email">
+  </div>
+
+  <div class="field">
+    <i class="fas fa-lock"></i>
+    <input id="password" type="password" placeholder="Password">
+  </div>
+
+  <div class="forgot" onclick="forgotPassword()">Forgot password?</div>
+  <p style="font-size:.75rem;opacity:.7">Check spam folder if needed</p>
+
+  <button onclick="login()">Login</button>
+  <button class="secondary" onclick="registerUser()">Register</button>
+
+  <div class="back" onclick="location.href='index.html'">← Back</div>
+</div>
+<script>
+/* ✅ AUTO REDIRECT IF ALREADY LOGGED IN (PRODUCER ONLY) */
+firebase.auth().onAuthStateChanged(user=>{
+  if(!user) return;
+
+  firebase.database()
+    .ref("users/" + user.uid + "/role")
+    .once("value")
+    .then(snap=>{
+      if(snap.val() === "producer"){
+        window.location.href = "producer-artists.html";
+      }
+    });
+});
+
+/* LOGIN */
+function login(){
+  const email = emailVal();
+  const pass  = passVal();
+
+  if(!email || !pass){
+    alert("Fill all fields");
+    return;
+  }
+
+  firebase.auth()
+    .signInWithEmailAndPassword(email, pass)
+    .then(cred=>{
+      return firebase.database()
+        .ref("users/" + cred.user.uid + "/role")
+        .once("value");
+    })
+    .then(snap=>{
+      if(snap.val() !== "producer"){
+        alert("❌ This account is not a producer");
+        firebase.auth().signOut();
+        return;
+      }
+      window.location.href = "producer-artists.html";
+    })
+    .catch(()=>{
+      alert("Wrong email or password");
+    });
+}
+
+/* ✅ REGISTER PRODUCER (SAVE ROLE) */
+function registerUser(){
+  const email = emailVal();
+  const pass  = passVal();
+
+  if(!email || !pass){
+    alert("Fill all fields");
+    return;
+  }
+
+  firebase.auth()
+    .createUserWithEmailAndPassword(email, pass)
+    .then(cred=>{
+      // 🔥 SAVE ROLE = producer
+      return firebase.database()
+        .ref("users/" + cred.user.uid)
+        .set({
+          role: "producer"
+        });
+    })
+    .then(()=>{
+      alert("✅ Producer account created! Please login.");
+    })
+    .catch(e=>{
+      if(e.code === "auth/email-already-in-use")
+        alert("Email already registered");
+      else if(e.code === "auth/weak-password")
+        alert("Password must be at least 6 characters");
+      else alert(e.message);
+    });
+}
+
+/* RESET */
+function forgotPassword(){
+  const email = emailVal();
+  if(!email) return alert("Enter email first");
+
+  firebase.auth()
+    .sendPasswordResetEmail(email)
+    .then(()=>alert("Reset email sent"));
+}
+
+/* HELPERS */
+function emailVal(){
+  return document.getElementById("email").value.trim();
+}
+function passVal(){
+  return document.getElementById("password").value.trim();
+}
+</script>
+
+
+</body>
+</html>

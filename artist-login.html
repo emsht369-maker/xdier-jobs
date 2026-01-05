@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+
+<title>Artist Login | YourSeed</title>
+
+<!-- Google Font + Icons -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://kit.fontawesome.com/a2e0e6ad4b.js" crossorigin="anonymous"></script>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="firebase-config.js"></script>
+
+<style>
+*{ box-sizing:border-box; font-family:'Poppins',sans-serif; }
+
+body{
+  margin:0;
+  height:100vh;
+  background:linear-gradient(135deg,#05082b,#0b1450);
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  color:white;
+}
+
+.card{
+  background:rgba(17,24,74,.9);
+  padding:35px 30px;
+  width:90%;
+  max-width:380px;
+  border-radius:18px;
+  box-shadow:0 20px 40px rgba(0,0,0,.7);
+}
+
+h2{
+  text-align:center;
+  margin-bottom:25px;
+  color:#00ffd5;
+}
+
+.input-group{ margin-bottom:15px; }
+
+.input-group input{
+  width:100%;
+  padding:12px 14px;
+  border-radius:10px;
+  border:none;
+  outline:none;
+}
+
+.forgot{
+  text-align:right;
+  font-size:.8rem;
+  margin-bottom:10px;
+  color:#00ffd5;
+  cursor:pointer;
+}
+.forgot:hover{ text-decoration:underline; }
+
+.note{
+  font-size:.7rem;
+  opacity:.7;
+  margin-bottom:15px;
+}
+
+.buttons{
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+
+button{
+  padding:12px;
+  border-radius:10px;
+  border:none;
+  font-size:1rem;
+  font-weight:600;
+  cursor:pointer;
+}
+
+.login{
+  background:#00ffd5;
+  color:#000;
+}
+
+.register{
+  background:transparent;
+  color:#00ffd5;
+  border:2px solid #00ffd5;
+}
+
+.back{
+  text-align:center;
+  margin-top:20px;
+  font-size:.85rem;
+  cursor:pointer;
+  color:red;
+}
+</style>
+</head>
+
+<body>
+
+<div class="card">
+  <h2>Artist Login</h2>
+
+  <div class="input-group">
+    <input id="email" type="email" placeholder="Email address">
+  </div>
+
+  <div class="input-group">
+    <input id="password" type="password" placeholder="Password">
+  </div>
+
+  <div class="forgot" onclick="forgotPassword()">Forgot password?</div>
+  <div class="note">Check spam folder if email doesn’t arrive</div>
+
+  <div class="buttons">
+    <button class="login" onclick="login()">Login</button>
+    <button class="register" onclick="registerUser()">Register</button>
+  </div>
+
+  <div class="back" onclick="location.href='index.html'">
+    ← Back to Home
+  </div>
+</div>
+<script>
+/* HELPERS */
+function emailVal(){ return document.getElementById("email").value.trim(); }
+function passVal(){ return document.getElementById("password").value.trim(); }
+
+/* LOGIN — ONLY REDIRECT AFTER SUCCESS */
+function login(){
+  const email = emailVal();
+  const pass = passVal();
+
+  if(!email || !pass){
+    alert("Please fill in all fields");
+    return;
+  }
+
+  firebase.auth()
+    .signInWithEmailAndPassword(email, pass)
+    .then(() => {
+      window.location.href = "artist-profile.html";
+    })
+    .catch(() => {
+      alert("Wrong email or password");
+    });
+}
+
+/* ✅ REGISTER ARTIST (SAVE ROLE) */
+function registerUser(){
+  const email = emailVal();
+  const pass = passVal();
+
+  if(!email || !pass){
+    alert("Please fill in all fields");
+    return;
+  }
+
+  firebase.auth()
+    .createUserWithEmailAndPassword(email, pass)
+    .then(cred => {
+      // 🔥 SAVE ROLE = artist
+      return firebase.database()
+        .ref("users/" + cred.user.uid)
+        .set({
+          role: "artist"
+        });
+    })
+    .then(() => {
+      alert("✅ Artist account created! Please login.");
+    })
+    .catch(err => {
+      if(err.code === "auth/email-already-in-use")
+        alert("Email already registered");
+      else if(err.code === "auth/weak-password")
+        alert("Password must be at least 6 characters");
+      else alert(err.message);
+    });
+}
+
+/* RESET */
+function forgotPassword(){
+  const email = emailVal();
+  if(!email){
+    alert("Enter your email first");
+    return;
+  }
+
+  firebase.auth()
+    .sendPasswordResetEmail(email)
+    .then(() => alert("Password reset email sent"))
+    .catch(err => alert(err.message));
+}
+</script>
+
+
+
+</body>
+</html>

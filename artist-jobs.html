@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Available Jobs | YourSeed</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+<script src="firebase-config.js"></script>
+
+<!-- Icons -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+<style>
+*{ box-sizing:border-box; }
+
+body{
+  margin:0;
+  font-family:Segoe UI, Arial, sans-serif;
+  background:#0b102e;
+  color:#fff;
+}
+
+/* ===== HEADER ===== */
+header{
+  position:sticky;
+  top:0;
+  z-index:1000;
+  background:rgba(10,15,60,.95);
+  backdrop-filter:blur(10px);
+  padding:12px 16px;
+  box-shadow:0 6px 20px rgba(0,0,0,.6);
+}
+
+.header-inner{
+  max-width:1100px;
+  margin:auto;
+  display:flex;
+  align-items:center;
+  gap:14px;
+  flex-wrap:wrap;
+  justify-content:space-between;
+}
+
+.logo{
+  font-size:1.4rem;
+  font-weight:bold;
+  color:#00ffd5;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+
+.header-actions{
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+
+.header-actions img{
+  width:44px;
+  height:36px;
+  border-radius:8px;
+  border:1px solid #00ffd5;
+  cursor:pointer;
+}
+
+.header-actions img:hover{
+  border-color:#037efc;
+}
+
+/* Back */
+.back{
+  color:red;
+  border:1px solid red;
+  padding:6px 10px;
+  border-radius:6px;
+  cursor:pointer;
+  font-size:.8rem;
+}
+.back:hover{
+  background:black;
+}
+
+/* Search */
+.search-bar{
+  display:flex;
+  gap:8px;
+  width:100%;
+  max-width:600px;
+}
+
+.search-bar input{
+  flex:1;
+  padding:10px 12px;
+  border-radius:8px;
+  border:none;
+  outline:none;
+}
+
+.search-bar button{
+  padding:10px 14px;
+  border-radius:8px;
+  border:none;
+  cursor:pointer;
+  background:#00ffd5;
+  font-weight:bold;
+}
+
+.search-bar button:hover{
+  background:#00cbb3;
+}
+
+/* ===== MAIN ===== */
+main{
+  max-width:1100px;
+  margin:auto;
+  padding:20px;
+}
+
+h2{
+  text-align:center;
+  color:#00ffd5;
+  margin-bottom:20px;
+}
+
+#jobs{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+  gap:16px;
+}
+
+/* Job Card */
+.job-card{
+  background:#121b4d;
+  padding:16px;
+  border-radius:14px;
+  box-shadow:0 8px 22px rgba(0,0,0,.6);
+}
+
+.job-card h3{
+  margin:0 0 8px;
+  color:#00ffd5;
+}
+
+.job-card p{
+  margin:4px 0;
+  font-size:.9rem;
+}
+
+.job-card button{
+  margin-top:10px;
+  width:100%;
+  padding:10px;
+  border-radius:10px;
+  border:none;
+  cursor:pointer;
+  font-weight:bold;
+  background:#00ffd5;
+}
+
+.job-card button:hover{
+  background:#00cbb3;
+}
+
+/* Mobile */
+@media(max-width:600px){
+  .search-bar{ flex-direction:column; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="header-inner">
+
+    <div class="logo">
+      <i class="fas fa-briefcase"></i> uRseed
+    </div>
+
+    <div class="header-actions">
+      <div class="back" onclick="location.href='artist-profile.html'">← Back</div>
+      <a href="artist-profile.html"><img src="create-profile.png"></a>
+      <a href="artist-inbox.html"><img src="chat.png"></a>
+    </div>
+
+    <div class="search-bar">
+      <input id="searchTitle" placeholder="Search job title">
+      <input id="searchCountry" placeholder="Search country">
+      <button onclick="applySearch()"><i class="fas fa-search"></i></button>
+    </div>
+
+  </div>
+</header>
+
+<main>
+  <h2>Available Jobs</h2>
+  <div id="jobs"></div>
+</main>
+
+<script>
+firebase.auth().onAuthStateChanged(user=>{
+  if(!user){
+    location.href="artist-login.html";
+    return;
+  }
+
+  firebase.database()
+    .ref("users/"+user.uid+"/role")
+    .once("value")
+    .then(snap=>{
+      if(snap.val() !== "artist"){
+        alert("Access denied.");
+        location.href="index.html";
+      }
+    });
+});
+let currentUser;
+let allJobs = [];
+const jobsDiv = document.getElementById("jobs");
+
+/* AUTH */
+firebase.auth().onAuthStateChanged(user=>{
+  if(!user){
+    location.href="artist-login.html";
+    return;
+  }
+  currentUser = user;
+  loadJobs();
+});
+
+/* LOAD JOBS */
+function loadJobs(){
+  firebase.database().ref("jobs").on("value", snap=>{
+    allJobs = [];
+    snap.forEach(s=>{
+      allJobs.push({ id:s.key, ...s.val() });
+    });
+    renderJobs(allJobs);
+  });
+}
+
+/* RENDER */
+function renderJobs(list){
+  jobsDiv.innerHTML = "";
+
+  if(!list.length){
+    jobsDiv.innerHTML = "<p>No jobs found.</p>";
+    return;
+  }
+
+  list.forEach(job=>{
+    const div = document.createElement("div");
+    div.className = "job-card";
+
+    div.innerHTML = `
+      <h3>${job.jobTitle || "No title"}</h3>
+      <p><b>Company:</b> ${job.companyName || "N/A"}</p>
+      <p><b>Country:</b> ${job.country || "N/A"}</p>
+      <p><b>Skill:</b> ${job.skill || "N/A"}</p>
+      <button onclick="contactProducer('${job.producerId}', '${job.id}')">
+        <i class="fas fa-comments"></i> Contact Producer
+      </button>
+    `;
+
+    jobsDiv.appendChild(div);
+  });
+}
+
+/* SEARCH */
+function applySearch(){
+  const title = searchTitle.value.toLowerCase();
+  const country = searchCountry.value.toLowerCase();
+
+  renderJobs(
+    allJobs.filter(j =>
+      (!title || (j.jobTitle||"").toLowerCase().includes(title)) &&
+      (!country || (j.country||"").toLowerCase().includes(country))
+    )
+  );
+}
+
+/* CHAT */
+function contactProducer(producerId, jobId){
+  if(!producerId) return alert("Producer not available");
+
+  const chatId = [currentUser.uid, producerId, jobId].sort().join("_");
+
+  const chatRef = firebase.database().ref("chats/" + chatId);
+
+  chatRef.once("value", snap=>{
+    if(!snap.exists()){
+      chatRef.set({
+        artistId: currentUser.uid,
+        producerId: producerId,
+        jobId: jobId,
+        createdAt: Date.now()
+      });
+    }
+    sessionStorage.setItem("chatId", chatId);
+    location.href="artist-chat.html";
+  });
+}
+</script>
+
+</body>
+</html>

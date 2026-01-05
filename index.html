@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>uRSeed</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <!-- Google Font + Icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://kit.fontawesome.com/a2e0e6ad4b.js" crossorigin="anonymous"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      background: linear-gradient(135deg, #05082b, #0b1450);
+      color: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .container {
+      text-align: center;
+      background: rgb(20, 28, 86);
+      padding: 40px 30px;
+      border-radius: 18px;
+      width: 90%;
+      max-width: 420px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.7);
+      animation: fadeUp 0.6s ease;
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 2.4rem;
+      color: #ffd500;
+      text-shadow: 0 10 12px rgba(0,255,213,0.6);
+    }
+
+    p {
+      font-size: 0.95rem;
+      opacity: 0.85;
+      margin-bottom: 30px;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 15px;
+      flex-direction: column;
+    }
+
+    button {
+      padding: 14px;
+      font-size: 1rem;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: 0.25s;
+    }
+
+    .artist {
+      background: #7700ff70;
+      color: #000;
+    }
+
+    .producer {
+      background: transparent;
+      color: #00ffd5;
+      border: 2px solid #00ffd5;
+    }
+
+    button:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+    }
+
+    .producer:hover {
+      background-color: #1328aff0;
+      color: #000;
+    }
+
+    footer {
+      margin-top: 30px;
+      font-size: 0.75rem;
+      opacity: 0.6;
+    }
+
+    @keyframes fadeUp {
+      from { osform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Mobile tweaks */
+    @media (max-width: 480px) {
+      h1 { font-size: 2rem; }
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+  <h1>uRSeed</h1>
+  <p>Connecting artists and producers worldwide.  
+     Find talent. Find opportunities.</p>
+
+  <div class="buttons">
+    <button class="artist" onclick="location.href='artist-login.html'">
+      <i class="fas fa-microphone"></i> I’m an Artist
+    </button>
+
+    <button class="producer" onclick="location.href='producer-login.html'">
+      <i class="fas fa-headphones"></i> I’m a Producer
+    </button>
+  </div>
+
+  <footer>
+    © 2025 YourSeed
+  </footer>
+</div>
+
+</body>
+</html>
